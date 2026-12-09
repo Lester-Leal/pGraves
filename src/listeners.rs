@@ -1,8 +1,10 @@
 use pumpkin_plugin_api::{
     Server,
-    events::{EventHandler, InteractAction},
     events::{BlockBreakEvent, BlockExplodeEvent, PlayerDeathEvent, PlayerInteractEvent},
-    events_wit::{BlockBreakEventData, BlockExplodeEventData, PlayerDeathEventData, PlayerInteractEventData},
+    events::{EventHandler, InteractAction},
+    events_wit::{
+        BlockBreakEventData, BlockExplodeEventData, PlayerDeathEventData, PlayerInteractEventData,
+    },
     scheduler::SchedulerExt,
 };
 
@@ -25,7 +27,9 @@ impl EventHandler<PlayerInteractEvent> for InteractListener {
         if !matches!(e.action, InteractAction::RightClickBlock) {
             return e;
         }
-        let Some(pos) = e.clicked_pos.as_ref().map(|b| (b.x, b.y, b.z)) else { return e };
+        let Some(pos) = e.clicked_pos.as_ref().map(|b| (b.x, b.y, b.z)) else {
+            return e;
+        };
         match service::access(&e.player, pos) {
             Access::NotAGrave => {}
             Access::Locked(msg) => {
@@ -63,7 +67,11 @@ impl EventHandler<BlockBreakEvent> for BreakListener {
                 // Block-break handlers must not modify the world, so loot on the next tick.
                 let looter = uuid_of(p);
                 server.schedule_delayed_task(1, move |server| {
-                    if let Some(p) = server.get_all_players().into_iter().find(|p| uuid_of(p) == looter) {
+                    if let Some(p) = server
+                        .get_all_players()
+                        .into_iter()
+                        .find(|p| uuid_of(p) == looter)
+                    {
                         service::loot(&p, id);
                     }
                 });
@@ -83,10 +91,18 @@ impl EventHandler<BlockExplodeEvent> for ExplosionListener {
         if !cfg.protection.explosion_proof {
             return e;
         }
-        let power = if e.yield_rate > 0.0 { 1.0 / f64::from(e.yield_rate) } else { 1.0 };
+        let power = if e.yield_rate > 0.0 {
+            1.0 / f64::from(e.yield_rate)
+        } else {
+            1.0
+        };
         let range = power * cfg.protection.explosion_range_per_power + 1.0;
         let p = &e.block_pos;
-        let center = (f64::from(p.x) + 0.5, f64::from(p.y) + 0.5, f64::from(p.z) + 0.5);
+        let center = (
+            f64::from(p.x) + 0.5,
+            f64::from(p.y) + 0.5,
+            f64::from(p.z) + 0.5,
+        );
         if graves().near(center, range) {
             e.cancelled = true;
         }

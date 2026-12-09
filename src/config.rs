@@ -86,7 +86,11 @@ pub struct GraveCfg {
 
 impl Default for GraveCfg {
     fn default() -> Self {
-        Self { lock_seconds: 300, search_up: 10, disabled_worlds: Vec::new() }
+        Self {
+            lock_seconds: 300,
+            search_up: 10,
+            disabled_worlds: Vec::new(),
+        }
     }
 }
 
@@ -100,7 +104,11 @@ pub struct LootCfg {
 
 impl Default for LootCfg {
     fn default() -> Self {
-        Self { quick_loot: true, sneak_to_open: true, restore_original_slots: true }
+        Self {
+            quick_loot: true,
+            sneak_to_open: true,
+            restore_original_slots: true,
+        }
     }
 }
 
@@ -114,7 +122,11 @@ pub struct XpCfg {
 
 impl Default for XpCfg {
     fn default() -> Self {
-        Self { store: true, keep_percent: 100, others_get_xp: true }
+        Self {
+            store: true,
+            keep_percent: 100,
+            others_get_xp: true,
+        }
     }
 }
 
@@ -151,11 +163,22 @@ impl LabelCfg {
         }
         let second = if lock_secs > 0 {
             let (m, s) = (lock_secs / 60, lock_secs % 60);
-            fill(&self.timer_text, &[("time", format!("{m}:{s:02}")), ("minutes", m.to_string()), ("seconds", s.to_string())])
+            fill(
+                &self.timer_text,
+                &[
+                    ("time", format!("{m}:{s:02}")),
+                    ("minutes", m.to_string()),
+                    ("seconds", s.to_string()),
+                ],
+            )
         } else {
             self.unlocked_text.clone()
         };
-        if second.is_empty() { name } else { format!("{name}\n{second}") }
+        if second.is_empty() {
+            name
+        } else {
+            format!("{name}\n{second}")
+        }
     }
 }
 
@@ -168,7 +191,10 @@ pub struct ProtectionCfg {
 
 impl Default for ProtectionCfg {
     fn default() -> Self {
-        Self { explosion_proof: true, explosion_range_per_power: 2.0 }
+        Self {
+            explosion_proof: true,
+            explosion_range_per_power: 2.0,
+        }
     }
 }
 
@@ -255,7 +281,11 @@ mod tests {
     #[test]
     fn xp_rules() {
         let mut c = Config::default();
-        assert_eq!(c.stored_xp(63, 157), (63, 157), "level 63 must come back as level 63");
+        assert_eq!(
+            c.stored_xp(63, 157),
+            (63, 157),
+            "level 63 must come back as level 63"
+        );
         assert_eq!(c.stored_xp(-1, -5), (0, 0));
         c.xp.keep_percent = 200; // clamped to 100
         assert_eq!(c.stored_xp(10, 3), (10, 3));
@@ -276,7 +306,14 @@ mod tests {
 
     #[test]
     fn placeholders() {
-        let s = fill("{player} at {x} {y} {unknown}", &[("player", "Steve".into()), ("x", "1".into()), ("y", "2".into())]);
+        let s = fill(
+            "{player} at {x} {y} {unknown}",
+            &[
+                ("player", "Steve".into()),
+                ("x", "1".into()),
+                ("y", "2".into()),
+            ],
+        );
         assert_eq!(s, "Steve at 1 2 {unknown}");
     }
 }

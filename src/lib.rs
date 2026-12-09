@@ -14,7 +14,9 @@ use std::sync::Mutex;
 
 use pumpkin_plugin_api::{
     Context, Plugin, PluginMetadata,
-    events::{BlockBreakEvent, BlockExplodeEvent, EventPriority, PlayerDeathEvent, PlayerInteractEvent},
+    events::{
+        BlockBreakEvent, BlockExplodeEvent, EventPriority, PlayerDeathEvent, PlayerInteractEvent,
+    },
     permission::{Permission, PermissionDefault, PermissionLevel},
     permissions,
     scheduler::SchedulerExt,
@@ -34,7 +36,11 @@ impl Plugin for Graves {
         PluginMetadata {
             name: "graves".into(),
             version: env!("CARGO_PKG_VERSION").into(),
-            authors: env!("CARGO_PKG_AUTHORS").split(':').filter(|a| !a.is_empty()).map(Into::into).collect(),
+            authors: env!("CARGO_PKG_AUTHORS")
+                .split(':')
+                .filter(|a| !a.is_empty())
+                .map(Into::into)
+                .collect(),
             description: env!("CARGO_PKG_DESCRIPTION").into(),
             dependencies: vec![],
             permissions: vec![permissions::FS_WRITE_DATA.into()],
@@ -63,13 +69,21 @@ impl Plugin for Graves {
         }
         context.register_command(commands::build(), PERM_USE);
 
-        context.register_event_handler::<PlayerDeathEvent, _>(listeners::DeathListener, EventPriority::Normal, true)?;
+        context.register_event_handler::<PlayerDeathEvent, _>(
+            listeners::DeathListener,
+            EventPriority::Normal,
+            true,
+        )?;
         context.register_event_handler::<PlayerInteractEvent, _>(
             listeners::InteractListener,
             EventPriority::Normal,
             true,
         )?;
-        context.register_event_handler::<BlockBreakEvent, _>(listeners::BreakListener, EventPriority::Normal, true)?;
+        context.register_event_handler::<BlockBreakEvent, _>(
+            listeners::BreakListener,
+            EventPriority::Normal,
+            true,
+        )?;
         context.register_event_handler::<BlockExplodeEvent, _>(
             listeners::ExplosionListener,
             EventPriority::Normal,
@@ -77,7 +91,9 @@ impl Plugin for Graves {
         )?;
 
         let since_save = Mutex::new(0u32);
-        context.get_server().schedule_repeating_task(20, 20, move |server| service::tick(&server, &since_save));
+        context
+            .get_server()
+            .schedule_repeating_task(20, 20, move |server| service::tick(&server, &since_save));
 
         info!("Loaded {} grave(s)", store::graves().list.len());
         Ok(())

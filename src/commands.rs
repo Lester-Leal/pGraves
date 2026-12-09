@@ -18,7 +18,12 @@ pub fn build() -> Command {
 struct List;
 
 impl CommandHandler for List {
-    fn handle(&self, sender: CommandSender, _: Server, _: ConsumedArgs) -> Result<i32, CommandError> {
+    fn handle(
+        &self,
+        sender: CommandSender,
+        _: Server,
+        _: ConsumedArgs,
+    ) -> Result<i32, CommandError> {
         let p = sender
             .as_player()
             .ok_or_else(|| CommandError::CommandFailed(text("Only players have graves.")))?;
@@ -28,8 +33,16 @@ impl CommandHandler for List {
             .of_owner(&uuid)
             .filter_map(|g| {
                 let (x, y, z) = *g.blocks.first()?;
-                let lock = if g.lock_secs_left > 0 { format!(", locked {}s", g.lock_secs_left) } else { String::new() };
-                let xp = if g.has_xp() { format!(", {}", xp_text(g.xp_levels, g.xp)) } else { String::new() };
+                let lock = if g.lock_secs_left > 0 {
+                    format!(", locked {}s", g.lock_secs_left)
+                } else {
+                    String::new()
+                };
+                let xp = if g.has_xp() {
+                    format!(", {}", xp_text(g.xp_levels, g.xp))
+                } else {
+                    String::new()
+                };
                 Some(format!("- {x} {y} {z} in {}{lock}{xp}", g.world))
             })
             .collect();
@@ -46,7 +59,12 @@ impl CommandHandler for List {
 struct Reload;
 
 impl CommandHandler for Reload {
-    fn handle(&self, sender: CommandSender, server: Server, _: ConsumedArgs) -> Result<i32, CommandError> {
+    fn handle(
+        &self,
+        sender: CommandSender,
+        server: Server,
+        _: ConsumedArgs,
+    ) -> Result<i32, CommandError> {
         if !sender.has_permission(&server, PERM_ADMIN) {
             return Err(CommandError::PermissionDenied);
         }

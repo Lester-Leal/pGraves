@@ -10,8 +10,21 @@ pub const MAIN_SLOTS: u32 = 36;
 pub fn is_replaceable(block: &str) -> bool {
     matches!(
         block.trim_start_matches("minecraft:"),
-        "air" | "cave_air" | "void_air" | "water" | "lava" | "short_grass" | "tall_grass" | "fern"
-            | "large_fern" | "snow" | "fire" | "soul_fire" | "dead_bush" | "seagrass" | "tall_seagrass"
+        "air"
+            | "cave_air"
+            | "void_air"
+            | "water"
+            | "lava"
+            | "short_grass"
+            | "tall_grass"
+            | "fern"
+            | "large_fern"
+            | "snow"
+            | "fire"
+            | "soul_fire"
+            | "dead_bush"
+            | "seagrass"
+            | "tall_seagrass"
     )
 }
 
@@ -20,7 +33,12 @@ pub fn chests_needed(stacks: usize) -> usize {
 }
 
 /// Lowest y from `start_y` up to `start_y + search_up` with `height` free blocks stacked.
-pub fn find_spot(start_y: i32, height: usize, search_up: i32, is_free: impl Fn(i32) -> bool) -> Option<i32> {
+pub fn find_spot(
+    start_y: i32,
+    height: usize,
+    search_up: i32,
+    is_free: impl Fn(i32) -> bool,
+) -> Option<i32> {
     let height = i32::try_from(height).ok()?;
     (start_y..=start_y.saturating_add(search_up.max(0))).find(|&y| (y..y + height).all(&is_free))
 }
@@ -79,17 +97,33 @@ mod tests {
 
     #[test]
     fn replaceable_blocks() {
-        assert!(is_replaceable("minecraft:air") && is_replaceable("water") && is_replaceable("minecraft:lava"));
+        assert!(
+            is_replaceable("minecraft:air")
+                && is_replaceable("water")
+                && is_replaceable("minecraft:lava")
+        );
         assert!(!is_replaceable("minecraft:stone") && !is_replaceable("minecraft:chest"));
     }
 
     #[test]
     fn loot_planning() {
         let original = [Some(35), Some(0), Some(5)];
-        assert_eq!(plan_loot(&original, 36, true, |s| s == 0), vec![Some(35), Some(1), Some(5)]);
-        assert_eq!(plan_loot(&original, 36, false, |s| s == 0), vec![Some(1), Some(2), Some(3)]);
-        assert_eq!(plan_loot(&[None, None], 36, true, |_| false), vec![Some(0), Some(1)]);
+        assert_eq!(
+            plan_loot(&original, 36, true, |s| s == 0),
+            vec![Some(35), Some(1), Some(5)]
+        );
+        assert_eq!(
+            plan_loot(&original, 36, false, |s| s == 0),
+            vec![Some(1), Some(2), Some(3)]
+        );
+        assert_eq!(
+            plan_loot(&[None, None], 36, true, |_| false),
+            vec![Some(0), Some(1)]
+        );
         assert_eq!(plan_loot(&[Some(3)], 36, true, |_| true), vec![None]);
-        assert_eq!(plan_loot(&[Some(2), Some(2)], 36, true, |_| false), vec![Some(2), Some(0)]);
+        assert_eq!(
+            plan_loot(&[Some(2), Some(2)], 36, true, |_| false),
+            vec![Some(2), Some(0)]
+        );
     }
 }

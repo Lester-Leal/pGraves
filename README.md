@@ -82,6 +82,19 @@ All player messages are in the `[messages]` section. Available placeholders: `{p
 - When `xp.keep_percent` is below 100, the rest of the experience is lost rather than dropped.
 - Grave data is stored in `plugins/data/graves/graves.json`.
 
+## Releases
+
+Prebuilt `graves.wasm` files are attached to each [release](https://github.com/Lester-Leal/pGraves/releases), together with a SHA-256 checksum.
+
+To publish a new version, update `version` in `Cargo.toml`, add a section to `CHANGELOG.md`, then push a matching tag:
+
+```sh
+git tag v0.2.1
+git push origin v0.2.1
+```
+
+The release workflow tests and builds the plugin and creates the GitHub release from the changelog.
+
 ## Building
 
 Requires Rust 1.97 or newer with the `wasm32-wasip2` target.

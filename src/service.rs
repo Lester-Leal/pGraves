@@ -15,7 +15,8 @@ use crate::config::fill;
 use crate::label;
 use crate::layout::{CHEST_SLOTS, chests_needed, find_spot, is_replaceable, plan_loot};
 use crate::model::{
-    BlockXyz, Grave, SLOT_BOOTS, SLOT_CHESTPLATE, SLOT_HELMET, SLOT_LEGGINGS, SLOT_OFF_HAND, is_equipment_slot,
+    BlockXyz, Grave, SLOT_BOOTS, SLOT_CHESTPLATE, SLOT_HELMET, SLOT_LEGGINGS, SLOT_OFF_HAND,
+    is_equipment_slot,
 };
 use crate::store::{config, graves, save};
 
@@ -56,7 +57,9 @@ fn container_at(world: &World, pos: BlockXyz) -> Option<ContainerBlockEntity> {
 /// Everything `clear_all` removes: the 36 main slots plus armor and off-hand.
 fn collect_items(inv: &PlayerInventory) -> Vec<(u32, ItemStack)> {
     let main = inv.as_inventory();
-    let mut items: Vec<(u32, ItemStack)> = (0..main.get_size()).filter_map(|s| main.get_item(s).map(|i| (s, i))).collect();
+    let mut items: Vec<(u32, ItemStack)> = (0..main.get_size())
+        .filter_map(|s| main.get_item(s).map(|i| (s, i)))
+        .collect();
     let equipment = [
         (SLOT_HELMET, inv.get_helmet()),
         (SLOT_CHESTPLATE, inv.get_chestplate()),
@@ -64,7 +67,11 @@ fn collect_items(inv: &PlayerInventory) -> Vec<(u32, ItemStack)> {
         (SLOT_BOOTS, inv.get_boots()),
         (SLOT_OFF_HAND, inv.get_off_hand()),
     ];
-    items.extend(equipment.into_iter().filter_map(|(slot, item)| item.map(|i| (slot, i))));
+    items.extend(
+        equipment
+            .into_iter()
+            .filter_map(|(slot, item)| item.map(|i| (slot, i))),
+    );
     items.retain(|(_, i)| i.get_count() > 0);
     items
 }
@@ -77,7 +84,10 @@ pub fn create(p: &Player) {
     let world = p.get_world();
     let world_name = world.get_name();
     if cfg.grave.disabled_worlds.contains(&world_name)
-        || matches!(world.get_game_rule(GameRule::KeepInventory), GameRuleValue::Bool(true))
+        || matches!(
+            world.get_game_rule(GameRule::KeepInventory),
+            GameRuleValue::Bool(true)
+        )
     {
         return;
     }
@@ -194,8 +204,15 @@ fn set_equipped(inv: &PlayerInventory, slot: u32, item: Option<ItemStack>) {
 
 /// Equips the item if the slot is empty. `set_helmet` and friends only update the wearer's
 /// own screen, so the stack is re-applied through `set_equipment`, which broadcasts it.
-fn try_equip(p: &Player, inv: &PlayerInventory, slot: u32, item: impl FnOnce() -> Option<ItemStack>) -> bool {
-    let Some(equipment) = equipment_slot(slot) else { return false };
+fn try_equip(
+    p: &Player,
+    inv: &PlayerInventory,
+    slot: u32,
+    item: impl FnOnce() -> Option<ItemStack>,
+) -> bool {
+    let Some(equipment) = equipment_slot(slot) else {
+        return false;
+    };
     if get_equipped(inv, slot).is_some() {
         return false;
     }
@@ -209,10 +226,18 @@ fn try_equip(p: &Player, inv: &PlayerInventory, slot: u32, item: impl FnOnce() -
 /// Gives the contents of grave `id` to `p`, original slots first, then the stored XP.
 pub fn loot(p: &Player, id: u64) {
     let cfg = config();
-    let Some(g) = graves().get(id).cloned() else { return };
+    let Some(g) = graves().get(id).cloned() else {
+        return;
+    };
     let world = p.get_world();
-    let containers: Vec<Option<ContainerBlockEntity>> = g.blocks.iter().map(|&b| container_at(&world, b)).collect();
-    let take = |chest: usize, slot: u32| containers.get(chest).and_then(Option::as_ref).and_then(|c| c.remove_stack(slot));
+    let containers: Vec<Option<ContainerBlockEntity>> =
+        g.blocks.iter().map(|&b| container_at(&world, b)).collect();
+    let take = |chest: usize, slot: u32| {
+        containers
+            .get(chest)
+            .and_then(Option::as_ref)
+            .and_then(|c| c.remove_stack(slot))
+    };
 
     // (chest, chest slot, original player slot)
     let mut stored: Vec<(usize, u32, Option<u32>)> = Vec::new();
@@ -238,7 +263,12 @@ pub fn loot(p: &Player, id: u64) {
 
     let main = inv.as_inventory();
     let originals: Vec<Option<u32>> = rest.iter().map(|r| r.2).collect();
-    let plan = plan_loot(&originals, main.get_size(), cfg.loot.restore_original_slots, |s| main.get_item(s).is_some());
+    let plan = plan_loot(
+        &originals,
+        main.get_size(),
+        cfg.loot.restore_original_slots,
+        |s| main.get_item(s).is_some(),
+    );
     let mut leftover = false;
     for (&(ci, s, _), target) in rest.iter().zip(&plan) {
         match target {
@@ -268,10 +298,17 @@ pub fn loot(p: &Player, id: u64) {
         if !xp_reserved {
             remove(&world, id);
         }
-        let xp = if gets_xp { format!(" and {}", xp_text(g.xp_levels, g.xp)) } else { String::new() };
+        let xp = if gets_xp {
+            format!(" and {}", xp_text(g.xp_levels, g.xp))
+        } else {
+            String::new()
+        };
         p.send_system_message(text(&fill(&cfg.messages.recovered, &[("xp", xp)])), false);
         if xp_reserved {
-            let msg = fill(&cfg.messages.xp_owner_only, &[("player", g.owner_name.clone())]);
+            let msg = fill(
+                &cfg.messages.xp_owner_only,
+                &[("player", g.owner_name.clone())],
+            );
             p.send_system_message(text(&msg), false);
         }
     }
@@ -287,14 +324,25 @@ pub enum Access {
 pub fn access(p: &Player, pos: BlockXyz) -> Access {
     let world = p.get_world().get_name();
     let uuid = uuid_of(p);
-    let found = graves()
-        .at(&world, pos)
-        .map(|g| (g.id, g.can_open(&uuid, false), g.owner_name.clone(), g.lock_secs_left));
-    let Some((id, allowed, owner, secs)) = found else { return Access::NotAGrave };
+    let found = graves().at(&world, pos).map(|g| {
+        (
+            g.id,
+            g.can_open(&uuid, false),
+            g.owner_name.clone(),
+            g.lock_secs_left,
+        )
+    });
+    let Some((id, allowed, owner, secs)) = found else {
+        return Access::NotAGrave;
+    };
     if allowed || p.has_permission(PERM_BYPASS) {
         return Access::Allowed(id);
     }
-    let vars = [("player", owner), ("minutes", (secs / 60).to_string()), ("seconds", (secs % 60).to_string())];
+    let vars = [
+        ("player", owner),
+        ("minutes", (secs / 60).to_string()),
+        ("seconds", (secs % 60).to_string()),
+    ];
     Access::Locked(text(&fill(&config().messages.locked, &vars)))
 }
 
@@ -302,28 +350,42 @@ pub fn access(p: &Player, pos: BlockXyz) -> Access {
 pub fn tick(server: &Server, since_save: &Mutex<u32>) {
     let lock_changed = graves().tick_second();
     let snapshot: Vec<Grave> = graves().list.clone();
-    let players: Vec<(String, (f64, f64, f64))> =
-        server.get_all_players().iter().map(|p| (p.get_world().get_name(), p.get_position())).collect();
+    let players: Vec<(String, (f64, f64, f64))> = server
+        .get_all_players()
+        .iter()
+        .map(|p| (p.get_world().get_name(), p.get_position()))
+        .collect();
     let cfg = config();
 
     let mut removed = false;
     for g in snapshot {
-        let Some(&(gx, _, gz)) = g.blocks.first() else { continue };
-        let active = players
-            .iter()
-            .any(|(w, (px, _, pz))| *w == g.world && (px - f64::from(gx)).hypot(pz - f64::from(gz)) < ACTIVE_RADIUS);
+        let Some(&(gx, _, gz)) = g.blocks.first() else {
+            continue;
+        };
+        let active = players.iter().any(|(w, (px, _, pz))| {
+            *w == g.world && (px - f64::from(gx)).hypot(pz - f64::from(gz)) < ACTIVE_RADIUS
+        });
         if !active {
             continue;
         }
-        let Some(world) = server.get_world_by_name(&g.world) else { continue };
+        let Some(world) = server.get_world_by_name(&g.world) else {
+            continue;
+        };
         let containers: Vec<_> = g.blocks.iter().map(|&b| container_at(&world, b)).collect();
         let broken = containers.iter().all(Option::is_none);
-        let empty = containers.iter().all(|c| c.as_ref().is_none_or(ContainerBlockEntity::is_empty));
+        let empty = containers
+            .iter()
+            .all(|c| c.as_ref().is_none_or(ContainerBlockEntity::is_empty));
         if broken || (empty && !g.has_xp()) {
             remove(&world, g.id);
             removed = true;
         } else if let Some(uuid) = &g.label {
-            label::update(&world, g.id, uuid, &cfg.label.render(&g.owner_name, g.lock_secs_left));
+            label::update(
+                &world,
+                g.id,
+                uuid,
+                &cfg.label.render(&g.owner_name, g.lock_secs_left),
+            );
         }
     }
 

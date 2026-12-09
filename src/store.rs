@@ -47,8 +47,12 @@ pub fn load_config() -> Result<(), String> {
 }
 
 pub fn load_graves() {
-    let Some(path) = path("graves.json") else { return };
-    let Ok(text) = std::fs::read_to_string(&path) else { return };
+    let Some(path) = path("graves.json") else {
+        return;
+    };
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return;
+    };
     match serde_json::from_str::<Graves>(&text) {
         Ok(g) => *graves() = g,
         Err(e) => warn!("{path} could not be read ({e}); grave locks are lifted until it is fixed"),
@@ -56,7 +60,9 @@ pub fn load_graves() {
 }
 
 pub fn save() {
-    let Some(path) = path("graves.json") else { return };
+    let Some(path) = path("graves.json") else {
+        return;
+    };
     let json = serde_json::to_string(&*graves());
     let tmp = format!("{path}.tmp");
     let result = json

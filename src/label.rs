@@ -4,7 +4,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use pumpkin_plugin_api::{
-    BillboardMode, EntityDisplayExt, EntityType, TextDisplayEntity, TextDisplayEntityExt, entity::Entity, world::World,
+    BillboardMode, EntityDisplayExt, EntityType, TextDisplayEntity, TextDisplayEntityExt,
+    entity::Entity, world::World,
 };
 
 use crate::config::Config;
@@ -16,11 +17,20 @@ thread_local! {
 }
 
 /// Spawns a label above `top`. Returns its UUID and handle.
-pub fn spawn(world: &World, (x, y, z): BlockXyz, text: &str, cfg: &Config) -> Option<(String, TextDisplayEntity)> {
+pub fn spawn(
+    world: &World,
+    (x, y, z): BlockXyz,
+    text: &str,
+    cfg: &Config,
+) -> Option<(String, TextDisplayEntity)> {
     if !cfg.label.enabled {
         return None;
     }
-    let pos = (f64::from(x) + 0.5, f64::from(y) + cfg.label.height, f64::from(z) + 0.5);
+    let pos = (
+        f64::from(x) + 0.5,
+        f64::from(y) + cfg.label.height,
+        f64::from(z) + 0.5,
+    );
     let entity = world.spawn_entity(EntityType::TextDisplay, pos);
     let label = entity.as_text_display()?;
     label.set_plain_text(text);
@@ -33,7 +43,10 @@ pub fn remember(id: u64, label: TextDisplayEntity, text: String) {
 }
 
 fn find(world: &World, uuid: &str) -> Option<Entity> {
-    world.get_entities().into_iter().find(|e| e.get_uuid().to_string() == uuid)
+    world
+        .get_entities()
+        .into_iter()
+        .find(|e| e.get_uuid().to_string() == uuid)
 }
 
 /// Sets the label text if it changed.
