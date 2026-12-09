@@ -31,9 +31,11 @@ jobs:
         run: cargo test --lib --locked --target x86_64-unknown-linux-gnu
 
       - name: Build
-        run: cargo build --release --locked
+        run: |
+          cargo build --release --locked
+          cp target/wasm32-wasip2/release/graves.wasm pGraves.wasm
 
       - uses: actions/upload-artifact@v4
         with:
-          name: graves
-          path: target/wasm32-wasip2/release/graves.wasm
+          name: pGraves
+          path: pGraves.wasm

@@ -39,8 +39,8 @@ jobs:
       - name: Package
         run: |
           mkdir dist
-          cp target/wasm32-wasip2/release/graves.wasm dist/
-          cd dist && sha256sum graves.wasm > graves.wasm.sha256
+          cp target/wasm32-wasip2/release/graves.wasm dist/pGraves.wasm
+          cd dist && sha256sum pGraves.wasm > pGraves.wasm.sha256
 
       - name: Release notes
         run: |
@@ -51,6 +51,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/graves.wasm dist/graves.wasm.sha256 \
+          gh release create "$GITHUB_REF_NAME" dist/pGraves.wasm dist/pGraves.wasm.sha256 \
             --title "Graves $GITHUB_REF_NAME" \
             --notes-file notes.md
