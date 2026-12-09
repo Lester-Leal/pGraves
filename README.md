@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" alt="Graves" width="128">
+</p>
+
 # Graves
 
 A graves plugin for [Pumpkin](https://pumpkinmc.org). When a player dies, their items, armor and experience are stored in a chest at the place of death instead of being scattered on the ground. The grave is locked to its owner for a configurable time and can be emptied with a single click.
