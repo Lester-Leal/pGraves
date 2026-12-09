@@ -1,0 +1,23 @@
+[package]
+name = "graves"
+version = "0.2.0"
+edition = "2024"
+description = "Keeps a player's items and experience in a locked grave where they died."
+readme = "README.md"
+license = "MIT"
+keywords = ["pumpkin", "minecraft", "plugin", "graves"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pumpkin-plugin-api = { git = "https://github.com/Pumpkin-MC/Pumpkin", rev = "d2e008c16230afbb42d4d729b9608198f0556cb4" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0"
+tracing = "0.1"
+
+[profile.release]
+lto = true
+opt-level = "s"
+strip = true
