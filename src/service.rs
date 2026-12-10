@@ -365,12 +365,15 @@ pub fn tick(server: &Server, since_save: &Mutex<u32>) {
         let active = players.iter().any(|(w, (px, _, pz))| {
             *w == g.world && (px - f64::from(gx)).hypot(pz - f64::from(gz)) < ACTIVE_RADIUS
         });
-        if !active {
-            continue;
-        }
         let Some(world) = server.get_world_by_name(&g.world) else {
             continue;
         };
+        // An unloaded chunk reports no chest (it would look broken), and its label is
+        // respawned as a new entity on reload, so the cached handle goes stale.
+        if !active || world.get_chunk(gx >> 4, gz >> 4).is_none() {
+            label::forget(g.id);
+            continue;
+        }
         let containers: Vec<_> = g.blocks.iter().map(|&b| container_at(&world, b)).collect();
         let broken = containers.iter().all(Option::is_none);
         let empty = containers

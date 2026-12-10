@@ -1,6 +1,6 @@
 [package]
 name = "graves"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "Keeps a player's items and experience in a locked grave where they died."
 readme = "README.md"

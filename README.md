@@ -23,7 +23,7 @@ A graves plugin for [Pumpkin](https://pumpkinmc.org). When a player dies, their 
 
 ## Installation
 
-1. Copy `pGraves.wasm` into the server's `plugins/` folder.
+1. Copy `pGraves<version>.wasm` (e.g. `pGraves0.2.1.wasm`) into the server's `plugins/` folder.
 2. Start the server. `plugins/data/graves/graves.toml` is created on first start.
 3. Adjust the configuration and run `/graves reload`.
 
@@ -88,7 +88,7 @@ All player messages are in the `[messages]` section. Available placeholders: `{p
 
 ## Releases
 
-Prebuilt `pGraves.wasm` files are attached to each [release](https://github.com/Lester-Leal/pGraves/releases), together with a SHA-256 checksum.
+Prebuilt `pGraves<version>.wasm` files are attached to each [release](https://github.com/Lester-Leal/pGraves/releases), together with a SHA-256 checksum.
 
 To publish a new version, update `version` in `Cargo.toml`, add a section to `CHANGELOG.md`, then push a matching tag:
 
@@ -108,7 +108,7 @@ rustup target add wasm32-wasip2
 cargo build --release --target wasm32-wasip2
 ```
 
-The plugin is written to `target/wasm32-wasip2/release/graves.wasm` (release builds publish it as `pGraves.wasm`). Run the unit tests on the host target:
+The plugin is written to `target/wasm32-wasip2/release/graves.wasm` (release builds publish it as `pGraves<version>.wasm`). Run the unit tests on the host target:
 
 ```sh
 cargo test --lib --target x86_64-pc-windows-msvc   # or your host triple

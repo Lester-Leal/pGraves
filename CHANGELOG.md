@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Fixed graves losing their lock (and their label staying behind) when the owner rejoined before the chunk had loaded
+
 ## 0.2.0
 
 - Configuration file `graves.toml` with `/graves reload`

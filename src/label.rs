@@ -66,11 +66,17 @@ pub fn update(world: &World, id: u64, uuid: &str, text: &str) {
     remember(id, label, text.to_string());
 }
 
+pub fn forget(id: u64) {
+    LABELS.with(|l| l.borrow_mut().remove(&id));
+}
+
 pub fn remove(world: &World, id: u64, uuid: Option<&str>) {
     let cached = LABELS.with(|l| l.borrow_mut().remove(&id));
     if let Some((label, _)) = cached {
         label.get_entity().remove();
-    } else if let Some(e) = uuid.and_then(|u| find(world, u)) {
+    }
+    // The cached handle may point at the pre-reload copy; remove the live one by UUID too.
+    if let Some(e) = uuid.and_then(|u| find(world, u)) {
         e.remove();
     }
 }
