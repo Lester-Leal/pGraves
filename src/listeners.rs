@@ -1,11 +1,8 @@
 use pumpkin_plugin_api::{
-    Server,
+    EventHandler, EventRef, Server,
     events::{BlockBreakEvent, BlockExplodeEvent, PlayerDeathEvent, PlayerInteractEvent},
-    events::{EventHandler, InteractAction},
-    events_wit::{
-        BlockBreakEventData, BlockExplodeEventData, PlayerDeathEventData, PlayerInteractEventData,
-    },
-    scheduler::SchedulerExt,
+    events_wit::InteractAction,
+    scheduler,
 };
 
 use crate::service::{self, Access, uuid_of};
@@ -14,24 +11,26 @@ use crate::store::{config, graves};
 pub struct DeathListener;
 
 impl EventHandler<PlayerDeathEvent> for DeathListener {
-    fn handle(&self, _: Server, e: PlayerDeathEventData) -> PlayerDeathEventData {
-        service::create(&e.player);
-        e
+    async fn handle(&self, _: Server, event: EventRef<'_, PlayerDeathEvent>) {
+        if let Ok(e) = event.get() {
+            service::create(&e.player).await;
+        }
     }
 }
 
 pub struct InteractListener;
 
 impl EventHandler<PlayerInteractEvent> for InteractListener {
-    fn handle(&self, _: Server, mut e: PlayerInteractEventData) -> PlayerInteractEventData {
+    async fn handle(&self, _: Server, event: EventRef<'_, PlayerInteractEvent>) {
+        let Ok(mut e) = event.get() else { return };
         if !matches!(e.action, InteractAction::RightClickBlock) {
-            return e;
+            return;
         }
         let Some(pos) = e.clicked_pos.as_ref().map(|b| (b.x, b.y, b.z)) else {
-            return e;
+            return;
         };
-        match service::access(&e.player, pos) {
-            Access::NotAGrave => {}
+        match service::access(&e.player, pos).await {
+            Access::NotAGrave => return,
             Access::Locked(msg) => {
                 e.player.send_system_message(msg, true);
                 e.cancelled = true;
@@ -39,13 +38,14 @@ impl EventHandler<PlayerInteractEvent> for InteractListener {
             Access::Allowed(id) => {
                 let cfg = config();
                 let open_chest = cfg.loot.sneak_to_open && e.player.as_entity().is_sneaking();
-                if cfg.loot.quick_loot && !open_chest {
-                    e.cancelled = true;
-                    service::loot(&e.player, id);
+                if !cfg.loot.quick_loot || open_chest {
+                    return;
                 }
+                e.cancelled = true;
+                service::loot(&e.player, id).await;
             }
         }
-        e
+        let _ = event.set(e);
     }
 }
 
@@ -53,44 +53,44 @@ impl EventHandler<PlayerInteractEvent> for InteractListener {
 pub struct BreakListener;
 
 impl EventHandler<BlockBreakEvent> for BreakListener {
-    fn handle(&self, server: Server, mut e: BlockBreakEventData) -> BlockBreakEventData {
-        let Some(p) = e.player.as_ref() else { return e };
+    async fn handle(&self, _: Server, event: EventRef<'_, BlockBreakEvent>) {
+        let Ok(mut e) = event.get() else { return };
+        let Some(p) = e.player.as_ref() else { return };
         let pos = (e.block_pos.x, e.block_pos.y, e.block_pos.z);
-        match service::access(p, pos) {
-            Access::NotAGrave => {}
+        match service::access(p, pos).await {
+            Access::NotAGrave => return,
             Access::Locked(msg) => {
                 p.send_system_message(msg, true);
-                e.cancelled = true;
             }
             Access::Allowed(id) => {
-                e.cancelled = true;
                 // Block-break handlers must not modify the world, so loot on the next tick.
                 let looter = uuid_of(p);
-                server.schedule_delayed_task(1, move |server| {
+                scheduler::schedule_delayed_task(1, move |server| async move {
                     if let Some(p) = server
                         .get_all_players()
                         .into_iter()
                         .find(|p| uuid_of(p) == looter)
                     {
-                        service::loot(&p, id);
+                        service::loot(&p, id).await;
                     }
                 });
             }
         }
-        e
+        e.cancelled = true;
+        let _ = event.set(e);
     }
 }
 
-/// The event only exposes the centre and yield of the explosion, so any explosion close
-/// enough to a grave is cancelled as a whole.
+/// Any explosion close enough to a grave is cancelled as a whole.
 pub struct ExplosionListener;
 
 impl EventHandler<BlockExplodeEvent> for ExplosionListener {
-    fn handle(&self, _: Server, mut e: BlockExplodeEventData) -> BlockExplodeEventData {
+    async fn handle(&self, _: Server, event: EventRef<'_, BlockExplodeEvent>) {
         let cfg = config();
         if !cfg.protection.explosion_proof {
-            return e;
+            return;
         }
+        let Ok(mut e) = event.get() else { return };
         let power = if e.yield_rate > 0.0 {
             1.0 / f64::from(e.yield_rate)
         } else {
@@ -105,7 +105,7 @@ impl EventHandler<BlockExplodeEvent> for ExplosionListener {
         );
         if graves().near(center, range) {
             e.cancelled = true;
+            let _ = event.set(e);
         }
-        e
     }
 }

@@ -1,6 +1,6 @@
 //! Creating, looting and maintaining graves.
 
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use pumpkin_plugin_api::{
     GameRule, GameRuleValue, ItemStack, Server,
@@ -27,6 +27,10 @@ const ACTIVE_RADIUS: f64 = 48.0;
 /// Lock countdowns are written to disk at least this often, in seconds.
 const SAVE_INTERVAL: u32 = 30;
 
+static SINCE_SAVE: AtomicU32 = AtomicU32::new(0);
+/// Set while a tick runs: host calls are async, so a slow tick could overlap the next one.
+static TICKING: AtomicBool = AtomicBool::new(false);
+
 pub fn text(s: &str) -> TextComponent {
     TextComponent::text(s)
 }
@@ -43,8 +47,14 @@ fn bpos((x, y, z): BlockXyz) -> BlockPos {
     BlockPos { x, y, z }
 }
 
-fn set_air(world: &World, pos: BlockXyz) {
-    world.set_block_by_name(bpos(pos), "minecraft:air", BlockFlags::NOTIFY_LISTENERS);
+async fn set_air(world: &World, pos: BlockXyz) {
+    world
+        .set_block_by_name(
+            bpos(pos),
+            "minecraft:air".into(),
+            BlockFlags::NOTIFY_LISTENERS,
+        )
+        .await;
 }
 
 fn container_at(world: &World, pos: BlockXyz) -> Option<ContainerBlockEntity> {
@@ -55,7 +65,7 @@ fn container_at(world: &World, pos: BlockXyz) -> Option<ContainerBlockEntity> {
 }
 
 /// Everything `clear_all` removes: the 36 main slots plus armor and off-hand.
-fn collect_items(inv: &PlayerInventory) -> Vec<(u32, ItemStack)> {
+async fn collect_items(inv: &PlayerInventory) -> Vec<(u32, ItemStack)> {
     let main = inv.as_inventory();
     let mut items: Vec<(u32, ItemStack)> = (0..main.get_size())
         .filter_map(|s| main.get_item(s).map(|i| (s, i)))
@@ -72,14 +82,19 @@ fn collect_items(inv: &PlayerInventory) -> Vec<(u32, ItemStack)> {
             .into_iter()
             .filter_map(|(slot, item)| item.map(|i| (slot, i))),
     );
-    items.retain(|(_, i)| i.get_count() > 0);
-    items
+    let mut kept = Vec::with_capacity(items.len());
+    for (slot, item) in items {
+        if item.get_count().await > 0 {
+            kept.push((slot, item));
+        }
+    }
+    kept
 }
 
 /// Called from the death event. The server ignores the event's `keep_inventory` flag, so the
 /// inventory has to be moved before the handler returns. Any early return leaves the vanilla
 /// drop untouched.
-pub fn create(p: &Player) {
+pub async fn create(p: &Player) {
     let cfg = config();
     let world = p.get_world();
     let world_name = world.get_name();
@@ -92,7 +107,7 @@ pub fn create(p: &Player) {
         return;
     }
     let inv = p.get_inventory();
-    let items = collect_items(&inv);
+    let items = collect_items(&inv).await;
     if items.is_empty() {
         return;
     }
@@ -109,33 +124,43 @@ pub fn create(p: &Player) {
 
     let mut containers = Vec::with_capacity(blocks.len());
     for &b in &blocks {
-        world.set_block_by_name(bpos(b), "minecraft:chest", BlockFlags::NOTIFY_LISTENERS);
+        world
+            .set_block_by_name(
+                bpos(b),
+                "minecraft:chest".into(),
+                BlockFlags::NOTIFY_LISTENERS,
+            )
+            .await;
         containers.extend(container_at(&world, b));
     }
     if containers.len() < blocks.len() || items.len() > containers.len() * CHEST_SLOTS {
-        blocks.iter().for_each(|&b| set_air(&world, b));
+        for &b in &blocks {
+            set_air(&world, b).await;
+        }
         p.send_system_message(text(&cfg.messages.failed), false);
         return;
     }
 
     let mut slots = Vec::with_capacity(items.len());
     for (n, (slot, item)) in items.into_iter().enumerate() {
-        containers[n / CHEST_SLOTS].set_stack((n % CHEST_SLOTS) as u32, Some(item));
+        containers[n / CHEST_SLOTS]
+            .set_stack((n % CHEST_SLOTS) as u32, Some(item))
+            .await;
         slots.push(slot);
     }
-    inv.clear_all();
+    inv.clear_all().await;
 
     // Experience is stored as level plus progress points; zeroing both stops the orb drop.
     let (xp_levels, xp) = cfg.stored_xp(p.get_experience_level(), p.get_experience_points());
     if cfg.xp.store {
-        p.set_experience_points(0);
-        p.set_experience_level(0);
-        p.set_experience_progress(0.0);
+        p.set_experience_points(0).await;
+        p.set_experience_level(0).await;
+        p.set_experience_progress(0.0).await;
     }
 
     let name = p.get_name();
     let label_text = cfg.label.render(&name, cfg.grave.lock_seconds);
-    let spawned = label::spawn(&world, blocks[blocks.len() - 1], &label_text, &cfg);
+    let spawned = label::spawn(&world, blocks[blocks.len() - 1], &label_text, &cfg).await;
     let id = graves().add(Grave {
         id: 0,
         owner: uuid_of(p),
@@ -165,9 +190,11 @@ pub fn create(p: &Player) {
 }
 
 /// Removes the grave's chests (without dropping them), its label and its record.
-pub fn remove(world: &World, id: u64) {
+pub async fn remove(world: &World, id: u64) {
     let Some(g) = graves().remove(id) else { return };
-    g.blocks.iter().for_each(|&b| set_air(world, b));
+    for &b in &g.blocks {
+        set_air(world, b).await;
+    }
     label::remove(world, id, g.label.as_deref());
 }
 
@@ -192,19 +219,19 @@ fn get_equipped(inv: &PlayerInventory, slot: u32) -> Option<ItemStack> {
     }
 }
 
-fn set_equipped(inv: &PlayerInventory, slot: u32, item: Option<ItemStack>) {
+async fn set_equipped(inv: &PlayerInventory, slot: u32, item: Option<ItemStack>) {
     match slot {
-        SLOT_HELMET => inv.set_helmet(item),
-        SLOT_CHESTPLATE => inv.set_chestplate(item),
-        SLOT_LEGGINGS => inv.set_leggings(item),
-        SLOT_BOOTS => inv.set_boots(item),
-        _ => inv.set_off_hand(item),
+        SLOT_HELMET => inv.set_helmet(item).await,
+        SLOT_CHESTPLATE => inv.set_chestplate(item).await,
+        SLOT_LEGGINGS => inv.set_leggings(item).await,
+        SLOT_BOOTS => inv.set_boots(item).await,
+        _ => inv.set_off_hand(item).await,
     }
 }
 
 /// Equips the item if the slot is empty. `set_helmet` and friends only update the wearer's
 /// own screen, so the stack is re-applied through `set_equipment`, which broadcasts it.
-fn try_equip(
+async fn try_equip(
     p: &Player,
     inv: &PlayerInventory,
     slot: u32,
@@ -216,15 +243,17 @@ fn try_equip(
     if get_equipped(inv, slot).is_some() {
         return false;
     }
-    set_equipped(inv, slot, item());
+    set_equipped(inv, slot, item()).await;
     if let Some(living) = p.as_entity().as_living() {
-        living.set_equipment(equipment, get_equipped(inv, slot));
+        living
+            .set_equipment(equipment, get_equipped(inv, slot))
+            .await;
     }
     true
 }
 
 /// Gives the contents of grave `id` to `p`, original slots first, then the stored XP.
-pub fn loot(p: &Player, id: u64) {
+pub async fn loot(p: &Player, id: u64) {
     let cfg = config();
     let Some(g) = graves().get(id).cloned() else {
         return;
@@ -255,7 +284,7 @@ pub fn loot(p: &Player, id: u64) {
     for (ci, s, orig) in stored {
         let equipped = cfg.loot.restore_original_slots
             && orig.is_some_and(is_equipment_slot)
-            && try_equip(p, &inv, orig.unwrap_or_default(), || take(ci, s));
+            && try_equip(p, &inv, orig.unwrap_or_default(), || take(ci, s)).await;
         if !equipped {
             rest.push((ci, s, orig.filter(|&o| !is_equipment_slot(o))));
         }
@@ -274,7 +303,7 @@ pub fn loot(p: &Player, id: u64) {
         match target {
             Some(t) => {
                 if let Some(item) = take(ci, s) {
-                    main.set_item(*t, Some(item));
+                    main.set_item(*t, Some(item)).await;
                 }
             }
             None => leftover = true,
@@ -283,8 +312,8 @@ pub fn loot(p: &Player, id: u64) {
 
     let gets_xp = g.has_xp() && (uuid_of(p) == g.owner || cfg.xp.others_get_xp);
     if gets_xp {
-        p.add_experience_levels(g.xp_levels);
-        p.add_experience_points(g.xp);
+        p.add_experience_levels(g.xp_levels).await;
+        p.add_experience_points(g.xp).await;
         if let Some(stored) = graves().get_mut(id) {
             stored.xp = 0;
             stored.xp_levels = 0;
@@ -296,7 +325,7 @@ pub fn loot(p: &Player, id: u64) {
         p.send_system_message(text(&cfg.messages.partial), false);
     } else {
         if !xp_reserved {
-            remove(&world, id);
+            remove(&world, id).await;
         }
         let xp = if gets_xp {
             format!(" and {}", xp_text(g.xp_levels, g.xp))
@@ -321,7 +350,7 @@ pub enum Access {
     Allowed(u64),
 }
 
-pub fn access(p: &Player, pos: BlockXyz) -> Access {
+pub async fn access(p: &Player, pos: BlockXyz) -> Access {
     let world = p.get_world().get_name();
     let uuid = uuid_of(p);
     let found = graves().at(&world, pos).map(|g| {
@@ -335,7 +364,7 @@ pub fn access(p: &Player, pos: BlockXyz) -> Access {
     let Some((id, allowed, owner, secs)) = found else {
         return Access::NotAGrave;
     };
-    if allowed || p.has_permission(PERM_BYPASS) {
+    if allowed || p.has_permission(PERM_BYPASS.into()).await {
         return Access::Allowed(id);
     }
     let vars = [
@@ -347,7 +376,15 @@ pub fn access(p: &Player, pos: BlockXyz) -> Access {
 }
 
 /// Runs once a second: counts down locks, refreshes labels and clears out empty graves.
-pub fn tick(server: &Server, since_save: &Mutex<u32>) {
+pub async fn tick(server: &Server) {
+    if TICKING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    tick_inner(server).await;
+    TICKING.store(false, Ordering::Release);
+}
+
+async fn tick_inner(server: &Server) {
     let lock_changed = graves().tick_second();
     let snapshot: Vec<Grave> = graves().list.clone();
     let players: Vec<(String, (f64, f64, f64))> = server
@@ -380,7 +417,7 @@ pub fn tick(server: &Server, since_save: &Mutex<u32>) {
             .iter()
             .all(|c| c.as_ref().is_none_or(ContainerBlockEntity::is_empty));
         if broken || (empty && !g.has_xp()) {
-            remove(&world, g.id);
+            remove(&world, g.id).await;
             removed = true;
         } else if let Some(uuid) = &g.label {
             label::update(
@@ -392,15 +429,10 @@ pub fn tick(server: &Server, since_save: &Mutex<u32>) {
         }
     }
 
-    let due = {
-        let mut n = since_save.lock().unwrap_or_else(|e| e.into_inner());
-        *n += 1;
-        let due = *n >= SAVE_INTERVAL;
-        if due || removed {
-            *n = 0;
-        }
-        due
-    };
+    let due = SINCE_SAVE.fetch_add(1, Ordering::Relaxed) + 1 >= SAVE_INTERVAL;
+    if due || removed {
+        SINCE_SAVE.store(0, Ordering::Relaxed);
+    }
     if removed || (lock_changed && due) {
         save();
     }

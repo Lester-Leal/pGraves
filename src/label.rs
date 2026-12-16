@@ -17,7 +17,7 @@ thread_local! {
 }
 
 /// Spawns a label above `top`. Returns its UUID and handle.
-pub fn spawn(
+pub async fn spawn(
     world: &World,
     (x, y, z): BlockXyz,
     text: &str,
@@ -31,7 +31,7 @@ pub fn spawn(
         f64::from(y) + cfg.label.height,
         f64::from(z) + 0.5,
     );
-    let entity = world.spawn_entity(EntityType::TextDisplay, pos);
+    let entity = world.spawn_entity(EntityType::TextDisplay, pos).await;
     let label = entity.as_text_display()?;
     label.set_plain_text(text);
     label.get_display().set_billboard(BillboardMode::Center);

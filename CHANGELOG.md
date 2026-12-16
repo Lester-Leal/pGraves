@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Ported to the Pumpkin plugin API `pumpkin:plugin@0.2.0` (Pumpkin 0.3). Pumpkin 0.3 no longer loads 0.1.0 plugins
+
 ## 0.2.1
 
 - Fixed graves losing their lock (and their label staying behind) when the owner rejoined before the chunk had loaded

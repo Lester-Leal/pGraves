@@ -18,12 +18,14 @@ A graves plugin for [Pumpkin](https://pumpkinmc.org). When a player dies, their 
 
 ## Requirements
 
-- Pumpkin 0.2.2 (Minecraft Java 26.3)
-- Plugin API `pumpkin:plugin@0.1.0`
+- Pumpkin 0.3 (Minecraft Java 26.4)
+- Plugin API `pumpkin:plugin@0.2.0`
+
+Versions up to 0.2.1 target the removed `pumpkin:plugin@0.1.0` API and only load on Pumpkin 0.2.
 
 ## Installation
 
-1. Copy `pGraves<version>.wasm` (e.g. `pGraves0.2.1.wasm`) into the server's `plugins/` folder.
+1. Copy `pGraves<version>.wasm` (e.g. `pGraves0.3.0.wasm`) into the server's `plugins/` folder.
 2. Start the server. `plugins/data/graves/graves.toml` is created on first start.
 3. Adjust the configuration and run `/graves reload`.
 
@@ -93,8 +95,8 @@ Prebuilt `pGraves<version>.wasm` files are attached to each [release](https://gi
 To publish a new version, update `version` in `Cargo.toml`, add a section to `CHANGELOG.md`, then push a matching tag:
 
 ```sh
-git tag v0.2.1
-git push origin v0.2.1
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 The release workflow tests and builds the plugin and creates the GitHub release from the changelog.

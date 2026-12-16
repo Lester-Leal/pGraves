@@ -10,16 +10,13 @@ pub mod model;
 mod service;
 mod store;
 
-use std::sync::Mutex;
-
 use pumpkin_plugin_api::{
     Context, Plugin, PluginMetadata,
     events::{
         BlockBreakEvent, BlockExplodeEvent, EventPriority, PlayerDeathEvent, PlayerInteractEvent,
     },
     permission::{Permission, PermissionDefault, PermissionLevel},
-    permissions,
-    scheduler::SchedulerExt,
+    permissions, scheduler,
 };
 use tracing::{info, warn};
 
@@ -47,7 +44,7 @@ impl Plugin for Graves {
         }
     }
 
-    fn on_load(&self, context: Context) -> pumpkin_plugin_api::Result<()> {
+    async fn on_load(&self, context: Context) -> pumpkin_plugin_api::Result<()> {
         store::init(context.get_data_folder());
         if let Err(e) = store::load_config() {
             warn!("Using default settings: {e}");
@@ -67,39 +64,40 @@ impl Plugin for Graves {
                 children: vec![],
             })?;
         }
-        context.register_command(commands::build(), PERM_USE);
+        context
+            .register_command(commands::build(), PERM_USE.into())
+            .await;
 
         context.register_event_handler::<PlayerDeathEvent, _>(
             listeners::DeathListener,
             EventPriority::Normal,
             true,
-        )?;
+        );
         context.register_event_handler::<PlayerInteractEvent, _>(
             listeners::InteractListener,
             EventPriority::Normal,
             true,
-        )?;
+        );
         context.register_event_handler::<BlockBreakEvent, _>(
             listeners::BreakListener,
             EventPriority::Normal,
             true,
-        )?;
+        );
         context.register_event_handler::<BlockExplodeEvent, _>(
             listeners::ExplosionListener,
             EventPriority::Normal,
             true,
-        )?;
+        );
 
-        let since_save = Mutex::new(0u32);
-        context
-            .get_server()
-            .schedule_repeating_task(20, 20, move |server| service::tick(&server, &since_save));
+        scheduler::schedule_repeating_task(20, 20, |server| async move {
+            service::tick(&server).await;
+        });
 
         info!("Loaded {} grave(s)", store::graves().list.len());
         Ok(())
     }
 
-    fn on_unload(&self, _context: Context) -> pumpkin_plugin_api::Result<()> {
+    async fn on_unload(&self, _context: Context) -> pumpkin_plugin_api::Result<()> {
         store::save();
         Ok(())
     }

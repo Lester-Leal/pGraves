@@ -18,7 +18,7 @@ pub fn build() -> Command {
 struct List;
 
 impl CommandHandler for List {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _: Server,
@@ -59,13 +59,13 @@ impl CommandHandler for List {
 struct Reload;
 
 impl CommandHandler for Reload {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
-        server: Server,
+        _: Server,
         _: ConsumedArgs,
     ) -> Result<i32, CommandError> {
-        if !sender.has_permission(&server, PERM_ADMIN) {
+        if !sender.has_permission(PERM_ADMIN.into()).await {
             return Err(CommandError::PermissionDenied);
         }
         match load_config() {
